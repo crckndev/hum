@@ -4,6 +4,8 @@ A tiny music player for Windows that plays from your Spotify account. One 2 MB f
 
 ![Hum's home page](docs/home.png)
 
+*Placeholder art. It looks a lot better with real album covers.*
+
 > **You need Spotify Premium.** Hum plays through Spotify's own audio engine, and Spotify only gives keys for it to Premium accounts. Hum does not work with a free account.
 
 With music on, Hum and Spotify's audio engine together took 7 to 14 MB of RAM on the PC it was made on.
@@ -23,7 +25,9 @@ Hum is a hobby project. It is not made, endorsed or supported by Spotify.
 
 ## What it looks like
 
-Dark, with round covers, and the whole window takes on the colours of the song that's playing. The bar at the bottom is one pane of glass, and its lower edge is the time slider. The pictures here show made-up music.
+Dark, with round covers, and the whole window takes on the colours of the song that's playing. The bar at the bottom is one pane of glass, and its lower edge is the time slider.
+
+> **The screenshots might look like garbage, because there are no album covers in them.** The music is made up and the covers are simple placeholder shapes. Trust me, it looks a lot better with real album covers.
 
 | The song that's on | Lyrics |
 |---|---|
