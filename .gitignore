@@ -1,0 +1,10 @@
+/target/
+/playtest/.run/
+__pycache__/
+
+# A copy of Hum that has been used holds your Spotify sign-in and Spotify's own player. Neither belongs here.
+/Hum/
+/data/
+/engine/
+*.zip
+*.exe
