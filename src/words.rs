@@ -1,5 +1,6 @@
 //! Lyrics, from lrclib.net, a free collection anyone can add to. Nothing is asked until you open them, and then
-//! only for the song that's playing: its title, artist and length.
+//! only for the song that's playing: its title and artist. And the other small question asked outside Spotify:
+//! whether there is a newer Hum.
 use crate::{net::{enc, Http}, post, store::{self, Row}, Ev};
 use serde_json::Value;
 use std::time::Duration;
@@ -18,6 +19,18 @@ pub fn fetch(r: &Row) {
         post(Ev::Words(r.uri.clone(), parse(&text.unwrap_or_default())));
     });
 }
+
+pub const PAGE: &str = "https://github.com/crckndev/hum/releases/latest";
+/// Asks GitHub for the newest version and answers with `Ev::Newer` if that isn't this one.
+pub fn newer() {
+    let _ = std::thread::Builder::new().stack_size(512 << 10).spawn(|| {
+        let Some(r) = Http::new().send("GET", "https://api.github.com/repos/crckndev/hum/releases/latest", "Accept: application/vnd.github+json", &[]).ok().filter(|r| r.status == 200) else { return };
+        let v: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        let tag = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v');
+        if let (Some(a), Some(b)) = (version(tag), version(env!("CARGO_PKG_VERSION"))) { if a > b { post(Ev::Newer(tag.into())) } }
+    });
+}
+fn version(s: &str) -> Option<[u32; 3]> { let v: Vec<u32> = s.split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?; v.try_into().ok() }
 
 /// Nothing means it couldn't be reached. An empty answer means nobody has added this song.
 fn ask(r: &Row) -> Option<String> {
@@ -66,6 +79,11 @@ fn parse(s: &str) -> Vec<(u32, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn versions_compare_by_number() {
+        assert!(version("1.10.0") > version("1.9.3") && version("2.0.0") > version("1.99.9"));
+        for s in ["", "1.0", "1.0.0-beta", "latest"] { assert_eq!(version(s), None, "{s}") }
+    }
     #[test]
     fn times_are_read_and_sorted() {
         let v = parse("[ar:Nobody]\n[00:12.50]first\n[00:30.00][00:20.25]twice\n[00:41.00]\n[00:50.00]last\n[01:00.00]");

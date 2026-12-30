@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Fixed: with shuffle off, a song picked under Recent was followed by the rest of Recent, which is what you had just heard, backwards. Songs picked on Home, in search or in the history are now always followed by songs that go with them.
+- New: Hum tells you when there is a new version. It looks once a day, and you can turn that off.
+- Changed: the setup, and the message when Spotify won't play, say that you need Spotify Premium.
+
 ## 1.0.0
 
 First public version.

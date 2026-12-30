@@ -183,6 +183,8 @@ impl App {
         items.push(Item::new("Keyboard shortcuts", Act::Sheet(keys)));
         if !self.quality.is_empty() && self.now.loaded { let q = self.quality.replace('_', " "); let mut c = q.chars(); let q = c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()); items.push(Item::new("Sound quality", Act::Nothing).note(&q)) }
         items.push(Item::new(if self.mini { "Leave mini player" } else { "Mini player" }, Act::Mini).note("Ctrl+M"));
+        items.push(Item::new("Tell me about updates", Act::Updates).note(if self.settings.get("updates") != "0" { "On" } else { "Off" }));
+        if !self.newer.is_empty() { items.insert(0, Item::new(format!("Get Hum {}", self.newer), Act::Get).on(true)) }
         items.push(Item::new("Quit Hum", Act::Quit).note("Ctrl+Q"));
         self.menu_at(items, "", None);
     }
@@ -203,6 +205,8 @@ impl App {
             (Act::Similar, _) => { self.similar = !self.similar; self.settings.set("similar", self.similar as u8); self.settings.save(); self.say(if self.similar { "Songs that fit follow when a list is over" } else { "The music stops when a list is over" }); if self.similar { self.asked = false; self.turned() } else if self.own && self.extra > 0 { self.forget_asked(); let n = self.queue.len() - self.extra.min(self.queue.len()); self.queue.truncate(n); self.extra = 0; self.asked = true; self.reordered() } }
             (Act::Allow(u), _) => { lineup::unban(&u); self.say("Allowed again") }
             (Act::History, _) => self.show_history(),
+            (Act::Get, _) => crate::browse(crate::words::PAGE),
+            (Act::Updates, _) => { let on = self.settings.get("updates") == "0"; self.settings.set("updates", on as u8); self.settings.save(); if !on { self.newer.clear() } self.say(if on { "Hum looks for a new version once a day" } else { "Hum doesn't look for new versions" }); if on { crate::words::newer() } }
             (Act::Quit, _) => self.quit = true,
             _ => {}
         }

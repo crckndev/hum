@@ -23,6 +23,8 @@ pub enum Ev {
     /// The words to a song: when each line is sung, or all at 0 if nobody has written that down.
     Words(String, Vec<(u32, String)>),
     Track(store::Row), Status(String), Position((f64, f64, f64)), Volume(f32), Options(bool, String), Context(String), Queue(Vec<store::Row>), Quality(String),
+    /// A newer version of Hum is out.
+    Newer(String),
     Liked(String, bool), Note(String), Cover(String, i32, gfx::Image),
 }
 

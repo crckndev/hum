@@ -5,7 +5,9 @@ use super::*;
 #[derive(Clone, Debug)]
 pub enum Act { Next, Queue, Open(Row), Radio, Like, Lists, Into(Row), Take, Copy, Never(String, String), Rename, Delete, Save(bool), New, Sleep(u32), Sort(u8), Device(String, String), Loud(&'static str), Speaker(String), Mini, Sheet(Vec<Item>), Nothing,
     /// Save what's on this page as a playlist / go on with songs that fit, or not / no longer keep something out / the log of what played / close Hum.
-    Keep, Similar, Allow(String), History, Quit }
+    Keep, Similar, Allow(String), History, Quit,
+    /// Look for new versions, or not / go to the page with the newest.
+    Updates, Get }
 #[derive(Clone, Debug)]
 pub struct Item { pub name: String, pub note: String, pub act: Act, pub on: bool }
 impl Item {

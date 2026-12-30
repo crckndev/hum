@@ -9,7 +9,7 @@ class Rig:
         s.http,s.eng,s.ctl=18900+k*3,18901+k*3,18902+k*3; s.root=f'{N}/{name}'; s.name=name; s.lock=threading.RLock()
         s.cat={}; s.lists={'liked':[f'L{i}' for i in range(33)],'mine':[f'P{i}' for i in range(260)],'album':[f'A{i}' for i in range(10)],'theirs':[f'Q{i}' for i in range(50)]}
         s.top={'long_term':[f'T{i}' for i in range(1200)],'medium_term':[f'M{i}' for i in range(300)],'short_term':[f'R{i}' for i in range(150)]}
-        s.ws=None; s.log=[]; s.asked=[]; s.forget=False; s.stale=False; s.offline=False; s.starts=0; s.wanted=set(); s.noscope=False; s.words=True; s.sung=None; s.made=[]; s.saved=[]; s.reset()
+        s.ws=None; s.log=[]; s.asked=[]; s.forget=False; s.stale=False; s.offline=False; s.starts=0; s.wanted=set(); s.noscope=False; s.words=True; s.newest='v1.0.0'; s.sung=None; s.made=[]; s.saved=[]; s.reset()
         threading.Thread(target=s.serve_http,daemon=True).start(); threading.Thread(target=s.serve_ws,daemon=True).start(); threading.Thread(target=s.clock,daemon=True).start()
     def reset(s): s.ctx=[]; s.ctxuri=''; s.i=0; s.q=[]; s.guest=False; s.cur=None; s.status='idle'; s.p=0.0; s.t=time.time(); s.shuffle=False; s.rep='off'; s.up=False
     def S(s,i): return s.cat.setdefault(i,song(i, 'Album Band' if i[0]=='A' else None, 3600000 if i[0]=='E' else 60000))
@@ -38,6 +38,7 @@ class Rig:
         if p.endswith('/items') and m=='PUT': l=s.lists[p.split('/')[2]]; x=l.pop(body['range_start']); l.insert(body['insert_before']-(body['insert_before']>body['range_start']),x); return 200,{}
         if p.startswith('/shows/') and p.endswith('/episodes'): return 200,{'total':5,'items':[{'name':f'Episode {i}','uri':f'spotify:episode:E{i}','duration_ms':3600000,'type':'episode','images':[],'release_date':'2026-12-01'} for i in range(5)] if at==0 else []}
         if p.startswith('/shows/'): return 200,ent('show','sh1','Show',publisher='P')
+        if p.startswith('/repos/'): return 200,{'tag_name':s.newest}
         if p=='/me': return 200,{'id':'me'}
         if p=='/me/playlists' and m=='POST': s.lists['new1']=[]; s.made.append(body['name']); return 201,{'id':'new1'}
         if p=='/me/playlists': return 200,{'total':1,'next':None,'items':[ent('playlist','mine','My list',owner={'id':'me','display_name':'Me'},items={'total':260})]+[ent('playlist','new1',n,owner={'id':'me','display_name':'Me'},items={'total':len(s.lists.get('new1',[]))}) for n in s.made]}

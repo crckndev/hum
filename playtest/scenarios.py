@@ -127,6 +127,13 @@ def t_extras(r):
     r.do('open spotify:show:sh1'); r.till('a podcast',lambda o:'E0+E1' in o['page']); r.do('row 2'); r.live('episode',lambda o:o['song']=='E2'); r.do('seek 900000'); time.sleep(.1); r.do('save'); r.do('badge liked'); r.live(); r.do('open spotify:show:sh1'); r.till('again',lambda o:'E0+E1' in o['page']); r.do('row 2'); r.live('episode',lambda o:o['song']=='E2'); r.ok('goes on where you left it',890000<r.now()<910000,r.now())
     r.do('mineopen spotify:playlist:mine'); o=r.till('your playlist',lambda o:'P0+P1+P2' in o['page']); r.do('carry 3 0'); time.sleep(.3); r.ok('dragged to the top',r.lists['mine'][:5]==['P3','P0','P1','P2','P4'],r.lists['mine'][:6]); r.ok('on screen too','P3+P0+P1+P2+P4' in r.do()['page']); r.do('carry 0 3'); time.sleep(.3); r.ok('and back down',r.lists['mine'][:5]==['P0','P1','P2','P3','P4'],r.lists['mine'][:6])
     r.do('search https://open.spotify.com/track/0000000000000000000000'); o=r.do()
+def t_home(r):
+    """A song picked on Home. With shuffle off that once played the rest of Recent: what you had just heard, backwards."""
+    r.begin(); r.do('shuffle'); r.do('badge liked'); r.live(); heard=[r.do()['song']]
+    for k in range(7): r.do('next'); heard.append(r.live('next',lambda o:o['song']!=heard[-1])['song'])
+    r.do('tab 0'); o=r.till('Home shows them',lambda o:o['page'].startswith('Recent:'+heard[-1])); r.do('cell 2'); o=r.live('one from Recent',lambda o:o['song']==heard[-3]); o=r.till('songs that fit follow',lambda o:len(o['queue'])>20); r.ok('none of those just heard',not {*o['queue']}&{*heard},o['queue'][:9]); r.ok('shuffle stays off',o['shuffle']=='false')
+    a=r.tr('N5')['artists'][0]; i=a['uri'].split(':')[-1]; r.cat['name:'+i]=a['name']; r.do('goto '+a['uri']); o=r.till('an artist',lambda o:'Popular:' in o['page']); p=re.search(r'Popular:(\S+)',o['page'])[1].split('+'); r.do('row 0'); o=r.live('the first of the popular ones',lambda o:o['song']==p[0]); r.ok('the others follow in order',o['queue'][:len(p)-1]==p[1:],(p,o['queue'][:9]))
+    r.ok('no newer version',o['newer']==''); r.end(); r.newest='v9.10.0'; r.begin(); r.till('a newer version is announced',lambda o:o['newer']=='9.10.0' and '9.10.0' in o['note'])
 def t_powercut(r):
     """The PC loses power while files are being written: what was written last is full of zeros."""
     r.begin(); r.do('badge liked'); r.live(); r.do('shuffle'); r.do('similar'); r.do('seek 21000'); time.sleep(.1); r.do('save'); r.do('next'); r.live(); r.do('seek 21000'); time.sleep(.1); r.do('save'); time.sleep(.3); r.end('kill')

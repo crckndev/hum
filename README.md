@@ -83,7 +83,7 @@ Closing the window only tucks Hum away. *Quit* is behind the three dots.
 
 - Everything stays in the folder Hum is in: `data` holds your settings, history and sign-in, `engine` holds Spotify's player. Delete the folder and it's gone.
 - The sign-in is encrypted with your Windows account. Even so, **never share a folder you've signed in with**. Share the download instead.
-- Hum talks to Spotify. Only if you open the lyrics does it also ask [lrclib.net](https://lrclib.net), sending the song's title and artist. There is no tracking and no server of its own.
+- Hum talks to Spotify. Only if you open the lyrics does it also ask [lrclib.net](https://lrclib.net), sending the song's title and artist. Once a day it asks GitHub whether there is a new version, which you can turn off behind the three dots. There is no tracking and no server of its own.
 
 ## Good to know
 

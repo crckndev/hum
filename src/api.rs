@@ -638,7 +638,7 @@ impl Api {
             }
             if !self.device.is_empty() {
                 let r = self.raw("PUT", &format!("/me/player/play?device_id={}", enc(&self.device)), Some(body.clone()))?;
-                match r.status { 200..=299 => return Ok(()), 404 => self.device.clear(), 403 => return Err("Spotify wouldn't play that.".into()), s => return Err(format!("Spotify wouldn't play that ({s}).")) }
+                match r.status { 200..=299 => return Ok(()), 404 => self.device.clear(), 403 => return Err("Spotify wouldn't play that. Hum needs Spotify Premium.".into()), s => return Err(format!("Spotify wouldn't play that ({s}).")) }
             }
             std::thread::sleep(Duration::from_millis(400));
         }

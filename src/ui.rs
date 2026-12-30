@@ -270,6 +270,8 @@ pub struct App {
     noted: String,
     places: HashMap<String, u32>,
     quality: String,
+    /// A version newer than this one, if there is one.
+    newer: String,
     /// Only the bar, in a small window over everything else.
     pub mini: bool,
     pub resize_mini: bool,
@@ -306,7 +308,7 @@ impl App {
             pages: vec![], ids: 0, data, queue: vec![], note: String::new(), note_until: 0.0, toast: 0.0, busy: false, field: String::new(), zones: vec![], hover: None, drag: None, mood_old: None, mood_seen: false, bg_t: 1.0,
             mood: dusk(), mood_of: String::new(), accent: split(PEACH), accent_to: PEACH, isle: 0x231f29, big: rest(0.0), open_big: false, spin: 0.0, drop: rest(1.0), drop_dir: 1.0, old: None, morph: 0.0, press: rest(1.0), ring: 0.0, heart: 0.0, burst: 1.0,
             pill: (rest(0.0), rest(0.0)), glow: (rest(0.0), rest(0.0), rest(0.0)), glow_a: 0.0, hot: HashMap::new(), flight: None, time: 0.0, beat: true, beat_at: 0, resume: false, settle_engine: false, saved: 0.0,
-            own, sent: 0, head: 0, past: vec![], given: vec![], extra: 0, told: vec![], anew: false, probing: false, done: false, rework: false, again: 0.0, similar: true, seeds: vec![], hurry: false, asked: false, bridge: None, counting: false, aim: None, synced: false, fresh: true, links: vec![], pop: None, pop_t: 0.0, pop_scroll: 0.0, mine: 0, bass, bass_t: 0.0, pulse: 0.0, lift: None, pressed: (0.0, 0.0), at_y: 0.0, sleep_at: None, sleep_song: false, words: None, words_on: false, tip_of: None, tip_t: 0.0, noted: String::new(), places: HashMap::new(), quality: String::new(), mini: false, resize_mini: false, due: None, held: true, pending: false, any: false, cancel: false, stray: vec![], said: String::new(), revive: false, revived: 0.0, up: false, fetched: (0.0, 0.0), written: (0, 0), mouse: 0.0 };
+            own, sent: 0, head: 0, past: vec![], given: vec![], extra: 0, told: vec![], anew: false, probing: false, done: false, rework: false, again: 0.0, similar: true, seeds: vec![], hurry: false, asked: false, bridge: None, counting: false, aim: None, synced: false, fresh: true, links: vec![], pop: None, pop_t: 0.0, pop_scroll: 0.0, mine: 0, bass, bass_t: 0.0, pulse: 0.0, lift: None, pressed: (0.0, 0.0), at_y: 0.0, sleep_at: None, sleep_song: false, words: None, words_on: false, tip_of: None, tip_t: 0.0, noted: String::new(), places: HashMap::new(), quality: String::new(), newer: String::new(), mini: false, resize_mini: false, due: None, held: true, pending: false, any: false, cancel: false, stray: vec![], said: String::new(), revive: false, revived: 0.0, up: false, fetched: (0.0, 0.0), written: (0, 0), mouse: 0.0 };
         if let Some(r) = &a.now.row {
             let at = a.settings.num("at", 0).clamp(0, r.ms as i32) as f64;
             a.now.pos = (at, 0.0, 0.0);
@@ -348,6 +350,8 @@ impl App {
         if t - self.fetched.0 > 10.0 * 60e3 { self.fetched.0 = t; let _ = self.jobs.send(Job::Home); }
         if t - self.fetched.1 > 60.0 * 60e3 { self.fetched.1 = t; let _ = self.jobs.send(Job::Library); let _ = self.jobs.send(Job::News); }
         let _ = self.jobs.send(Job::Pool);
+        let day = (t / 86400e3) as i32;
+        if self.settings.get("updates") != "0" && self.settings.num("asked_on", 0) != day { self.settings.set("asked_on", day); crate::words::newer() }
     }
     pub fn resize(&mut self, w: i32, h: i32) { self.size = (w as f32 / self.s, h as f32 / self.s); self.mood_old = None; self.mood_seen = false; }
     pub fn rescale(&mut self, s: f32, w: i32, h: i32) { self.s = s; self.resize(w, h) }
@@ -538,6 +542,11 @@ impl App {
             }
             Ev::Words(uri, v) => self.words_came(uri, v),
             Ev::Quality(q) => self.quality = q,
+            Ev::Newer(v) => {
+                // Said once for each version. After that it waits behind the three dots.
+                if self.settings.get("told_of") != v { self.settings.set("told_of", &v); self.settings.save(); self.say(format!("Hum {v} is out. Get it from the three dots at the top.")) }
+                self.newer = v
+            }
             Ev::Changed(s) => { self.say(s); let _ = self.jobs.send(Job::Library); }
             Ev::Scope => { self.settings.set("scopes", 1); self.say("Hum needs to sign in to Spotify once more for this. Your browser is opening."); let _ = self.jobs.send(Job::SignIn(self.settings.get("client").into())); }
             Ev::Devices(v) => self.devices(v),
@@ -918,8 +927,11 @@ impl App {
         // Sorted or searched, a list plays the way it is shown. Podcasts always go on with the next episode.
         let told = p.hero.as_ref().is_some_and(|h| matches!(h.kind, Kind::Show | Kind::Book)) || (from.is_some() && !self.now.shuffle && (p.sort > 0 || p.find.is_some()));
         let from = from.filter(|_| !told);
-        let told = told || (from.is_none() && !self.now.shuffle);
-        let next = if told { rows[c.i as usize + 1..].to_vec() } else { vec![] };
+        // An artist's songs go on in order without shuffle. Home, search and history are no lists: the rest of Recent, for
+        // one, is just what you have already heard, backwards.
+        let artist = from.is_none() && !self.now.shuffle && p.hero.as_ref().is_some_and(|h| h.kind == Kind::Artist);
+        let told = told || artist;
+        let next: Vec<Row> = if told { rows[c.i as usize + 1..].iter().filter(|r| !artist || !self.past.iter().any(|p| lineup::same(p, r))).cloned().collect() } else { vec![] };
         let all = if told { rows.clone() } else { vec![] };
         let (known, total) = if from.is_some() { (rows.clone(), p.total) } else { (vec![], 0) };
         self.now.context = from.as_ref().map_or(String::new(), |f| f.uri.clone());
@@ -1815,7 +1827,7 @@ impl App {
         let x = ((w - wide) / 2.0).round() + 24.0 * (1.0 - t);
         let mut y = (h / 2.0 - 196.0).max(70.0);
         let (n, title, body, web, hint, go) = match self.step {
-            Step::Client => (0, "Connect your library", "Create an app on Spotify's developer site. Any name works. Add the address below as its Redirect URI, tick Web API, save, then copy the Client ID.", "Open developer site", "Paste the Client ID", "Sign in"),
+            Step::Client => (0, "Connect your library", "You need Spotify Premium. Create an app on Spotify's developer site. Any name works. Add the address below as its Redirect URI, tick Web API, save, then copy the Client ID.", "Open developer site", "Paste the Client ID", "Sign in"),
             Step::Key => (1, "Turn on the sound", "Music plays through Soloist, Spotify's own audio engine. Create a key for it and paste it here. The key goes straight to Soloist and Hum doesn't keep a copy.", "Open Soloist keys", "Paste the Soloist key", "Save key"),
             _ => (2, "Pick Hum in Spotify", "Open Spotify on this PC or your phone, start any song, tap the devices icon and choose Hum. You only do this once, and this screen moves on by itself.", "", "", ""),
         };
@@ -1863,8 +1875,8 @@ impl App {
         let n = &self.now;
         let ids = |v: &[Row]| v.iter().map(|r| r.id().to_string()).collect::<Vec<_>>().join(",");
         let page = self.pages.last().map(|p| p.secs.iter().map(|s| format!("{}:{}", s.title.replace(' ', "_"), s.rows.iter().take(12).map(|r| r.id()).collect::<Vec<_>>().join("+"))).collect::<Vec<_>>().join(" ")).unwrap_or_default();
-        format!("limited={:?}\nsings={}\nextra={}\nby={}\npage={page}\nmine={}\nsong={}\nplaying={}\nloaded={}\nsynced={}\nown={}\nsent={}\nhead={}\npos={:.0}\nshuffle={}\nrepeat={}\ncontext={}\nnote={}\nup={}\nstep={:?}\nqueue={}\npast={}\n",
-            { let l = api::LIMITED.load(Relaxed); (l >> 32, l as u32) }, self.sings(), self.extra, n.row.as_ref().map_or("", |r| &r.by), self.mine, n.row.as_ref().map_or("", |r| r.id()), n.playing, n.loaded, self.synced, self.own, self.sent, self.head, self.position(), n.shuffle, n.repeat, n.context, self.note, self.up, self.step, ids(&self.queue), ids(&self.past))
+        format!("newer={}\nlimited={:?}\nsings={}\nextra={}\nby={}\npage={page}\nmine={}\nsong={}\nplaying={}\nloaded={}\nsynced={}\nown={}\nsent={}\nhead={}\npos={:.0}\nshuffle={}\nrepeat={}\ncontext={}\nnote={}\nup={}\nstep={:?}\nqueue={}\npast={}\n",
+            self.newer, { let l = api::LIMITED.load(Relaxed); (l >> 32, l as u32) }, self.sings(), self.extra, n.row.as_ref().map_or("", |r| &r.by), self.mine, n.row.as_ref().map_or("", |r| r.id()), n.playing, n.loaded, self.synced, self.own, self.sent, self.head, self.position(), n.shuffle, n.repeat, n.context, self.note, self.up, self.step, ids(&self.queue), ids(&self.past))
     }
     /// One step of a test.
     #[cfg(feature = "dev")]
@@ -1874,6 +1886,7 @@ impl App {
         match c {
             "toggle" => self.hit(Hit::Toggle), "next" => self.hit(Hit::Next), "prev" => self.hit(Hit::Prev), "shuffle" => self.hit(Hit::Shuffle), "repeat" => self.hit(Hit::Repeat),
             "queue" => self.hit(Hit::Queue(n)), "seek" => self.seek(n as f64), "tab" => self.hit(Hit::Tab(n)), "playall" => self.hit(Hit::PlayAll), "shuffleall" => self.hit(Hit::ShuffleAll),
+            "cell" => { self.lay(); let i = self.page().cells.iter().enumerate().filter(|(_, c)| c.i != TITLE_CELL).nth(n).map(|c| c.0); if let Some(i) = i { self.activate(i) } }
             "row" => { self.lay(); let i = self.page().cells.iter().enumerate().filter(|(_, c)| c.i != TITLE_CELL && c.h == ROW).nth(n).map(|c| c.0); if let Some(i) = i { self.activate(i) } }
             "open" => if let Some(r) = self.mix_row(v).or_else(|| Row::of(v)) { self.open(r, None) },
             "badge" => if let Some(r) = Row::of(v) { self.play_all(r) },
